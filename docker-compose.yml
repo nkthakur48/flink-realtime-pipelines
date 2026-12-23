@@ -1,0 +1,29 @@
+# Flink demo: food-delivery orders
+#   docker compose up -d                      -> Web UI at http://localhost:8081
+#   docker compose run --rm sql-client        -> then paste queries from queries.sql
+#   docker compose restart taskmanager        -> "crash" demo: job recovers from checkpoint
+#   docker compose down                       -> cleanup
+x-flink: &flink
+  image: flink:1.20-scala_2.12-java17
+  environment:
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: jobmanager
+      rest.address: jobmanager
+      taskmanager.numberOfTaskSlots: 4
+      execution.checkpointing.interval: 5s
+
+services:
+  jobmanager:
+    <<: *flink
+    command: jobmanager
+    ports: ["8081:8081"]
+  taskmanager:
+    <<: *flink
+    command: taskmanager
+    depends_on: [jobmanager]
+  sql-client:
+    <<: *flink
+    profiles: [client]   # not started by `up`; use `docker compose run`
+    command: bin/sql-client.sh -i /demo/init.sql
+    volumes: ["./:/demo"]
+    depends_on: [jobmanager]

@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Building Real-Time Data Pipelines with Apache Flink</title>
+  <link rel="stylesheet" href="vendor/reveal/reset.css">
+  <link rel="stylesheet" href="vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1 -->
+<section class="title">
+  <p class="eyebrow">Apache Flink · 60 minutes</p>
+  <h1>Building real-time data pipelines with Apache Flink</h1>
+  <p class="byline">Nishant Kumar Thakur · Senior Computer Scientist<br>Apache Flink Meetup · 26 December 2026<br>Ofis Square, Noida · Confluent × EtriqAI Developers</p>
+  <aside class="notes">0:00. Replace the byline. One sentence on who you are, then straight to the story.</aside>
+</section>
+
+<!-- 2 -->
+<section>
+  <p class="eyebrow">About me</p>
+  <div class="about">
+    <img class="photo" src="img/nishant.jpg" alt="Nishant Kumar Thakur">
+    <div class="who">
+      <h2>Nishant Kumar Thakur</h2>
+      <p class="lead">Senior Computer Scientist, Adobe</p>
+      <ul class="list">
+        <li><b>Based in</b><span>Bengaluru</span></li>
+        <li><b>Experience</b><span>15 years in tech</span></li>
+        <li><b>Focus</b><span>Full-stack engineering and AI</span></li>
+        <li><b>Education</b><span>MS in Data Science</span></li>
+        <li><b>GitHub</b><span class="mono">github.com/nkthakur48</span></li>
+      </ul>
+    </div>
+    <div class="qrbox">
+      <img src="img/linkedin-qr.png" alt="LinkedIn QR code">
+      <span class="lab">LinkedIn</span>
+    </div>
+  </div>
+  <aside class="notes">About 30 seconds. Say it fast: I build software for a living, I am still learning, and today I will show you one pipeline from start to finish. LinkedIn QR for anyone who wants to connect.</aside>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="cols" style="margin-top:40px">
+    <div>
+      <p class="eyebrow">7:00 pm</p>
+      <h2>Riya orders a biryani.</h2>
+      <p class="lead">Seconds later, her phone already knows when it will arrive.</p>
+      <p class="lead muted">How does the app know, right now?</p>
+    </div>
+    <div class="phone">
+      <div class="row">Order placed · 7:00 pm</div>
+      <div class="name">Biryani House</div>
+      <div class="row">Arriving in</div>
+      <div class="eta">24 min</div>
+      <div class="bar"><i></i></div>
+    </div>
+  </div>
+  <p class="ask"><b>Ask the room</b> Who ordered food online this week?</p>
+  <aside class="notes">0:01. Hands up. Then: behind that "24 min" are thousands of events per second from riders, restaurants and payments. We follow Riya's one order for the whole hour.</aside>
+</section>
+
+<!-- 3 -->
+<section>
+  <p class="eyebrow">The plan</p>
+  <h2>Her one order raises six questions</h2>
+  <ol class="qlist">
+    <li>How does the app react within seconds? <span>Streams and pipelines</span></li>
+    <li>How does the restaurant know it is busy? <span>Operators and state</span></li>
+    <li>“Busy” over what period? <span>Windows</span></li>
+    <li>Her rider is in a tunnel. Which minute counts? <span>Event time and watermarks</span></li>
+    <li>A server dies mid-rush. Is her order lost? <span>Checkpoints</span></li>
+    <li>Three payments on her card in ten seconds. Fraud? <span>Live demo</span></li>
+  </ol>
+  <aside class="notes">0:03. This is the agenda. Each question is one idea in Flink. The last one we answer live, on this laptop.</aside>
+</section>
+
+<!-- 4 -->
+<section>
+  <p class="eyebrow">Question 1 · Why streaming</p>
+  <h2>A month-end statement, or an SMS per payment?</h2>
+  <svg class="scene" data-scene="batch" viewBox="0 0 1100 380"></svg>
+  <span class="fragment"></span>
+  <aside class="notes">0:04. Batch: collect everything, process later, like a bank statement. Press once: stream handles each event as it arrives, like the SMS you get for every payment. Same data, different moment of answer.</aside>
+</section>
+
+<!-- 5 -->
+<section>
+  <p class="eyebrow">Question 1 · Why streaming</p>
+  <h2>Sometimes a late answer is a useless answer</h2>
+  <div class="grid2">
+    <div><h3>Card fraud</h3><p>Block the payment before it is approved, not the next morning.</p></div>
+    <div><h3>Surge pricing</h3><p>The price follows demand while demand is changing.</p></div>
+    <div><h3>Live scores</h3><p>A score from an hour ago is history.</p></div>
+    <div><h3>Delivery ETA</h3><p>Riya is watching the map right now.</p></div>
+  </div>
+  <p class="ask"><b>Ask the room</b> Name an app where a one-hour delay would be unacceptable.</p>
+  <aside class="notes">0:06. Take three answers from the room and place each one next to these four.</aside>
+</section>
+
+<!-- 6 -->
+<section>
+  <p class="eyebrow">Question 1 · Why streaming</p>
+  <h2>Every pipeline has three parts</h2>
+  <svg class="scene" data-scene="pipeline" viewBox="0 0 1100 320"></svg>
+  <span class="fragment"></span>
+  <p class="muted">Each dot is one event: an order, a payment, a rider's location.</p>
+  <aside class="notes">0:08. Events leave the app, travel through Kafka, Flink computes on them, and the result lands on a dashboard. Press once for the names: source, process, sink. Every pipeline you will ever build has this shape.</aside>
+</section>
+
+<!-- 7 -->
+<section>
+  <span class="tag">Deep dive</span>
+  <p class="eyebrow">Question 1 · Why streaming</p>
+  <h2>Kafka moves events. Flink thinks about them.</h2>
+  <div class="three">
+    <div class="hot"><h3>Apache Flink</h3><p>Handles one event at a time. Built for large state and for time that arrives out of order.</p></div>
+    <div><h3>Spark Structured Streaming</h3><p>Processes small batches by default. A natural fit if your team already runs Spark.</p></div>
+    <div><h3>Kafka Streams</h3><p>A library inside your own application. Reads from and writes to Kafka only.</p></div>
+  </div>
+  <aside class="notes">0:10. For the professionals. Students: Kafka is the conveyor belt, Flink is the worker standing at it. Do not spend more than 90 seconds here.</aside>
+</section>
+
+<!-- 8 -->
+<section>
+  <p class="eyebrow">Apache Flink</p>
+  <h2>An engine that computes on events as they arrive, and remembers</h2>
+  <ul class="list">
+    <li><b>Open source</b><span>A top-level Apache project since 2014</span></li>
+    <li><b>Proven at scale</b><span>Runs at Uber, Netflix, Alibaba and Stripe</span></li>
+    <li><b>Three ways to write a job</b><span>SQL, Java or Python</span></li>
+    <li><b>Four ideas to learn</b><span>State, windows, time, checkpoints</span></li>
+  </ul>
+  <aside class="notes">0:12. The four ideas are the next four questions. Learn those and you can read any Flink job.</aside>
+</section>
+
+<!-- 9 -->
+<section>
+  <p class="eyebrow">Question 2 · Operators</p>
+  <h2>Small steps, chained together</h2>
+  <svg class="scene" data-scene="operators" viewBox="0 0 1100 340"></svg>
+  <span class="fragment"></span><span class="fragment"></span>
+  <p class="ask"><b>Ask the room</b> Left half counts “pizza”, right half counts “biryani”. I will call out five orders.</p>
+  <aside class="notes">0:14. Raw orders flow in. Press: filter throws out cancelled orders (grey). Press: keyBy sends each restaurant to its own lane. Then the human stream: call out pizza, biryani, biryani, pizza, biryani. Ask each side for its total. Each side just did keyBy and count.</aside>
+</section>
+
+<!-- 10 -->
+<section>
+  <p class="eyebrow">Question 2 · Idea 1: State</p>
+  <h2>The scorer remembers the running total</h2>
+  <svg class="scene" data-scene="operators" data-base="3" viewBox="0 0 1100 340"></svg>
+  <p class="muted">A cricket scorer does not start from zero on every ball. Neither does Flink.</p>
+  <aside class="notes">0:16. The number each side of the room kept in its head is state. Flink keeps it per key, here per restaurant. This is what makes "busy" answerable. You will see these numbers tick live in the demo.</aside>
+</section>
+
+<!-- 11 -->
+<section>
+  <p class="eyebrow">Question 3 · Idea 2: Windows</p>
+  <h2>“Busy” over what period?</h2>
+  <svg class="scene" data-scene="windows" viewBox="0 0 1100 340"></svg>
+  <span class="fragment"></span><span class="fragment"></span><span class="fragment"></span>
+  <aside class="notes">0:19. A stream never ends, so "how many orders" needs a period. Press three times: tumbling, sliding, session. Same dots each time, only the grouping changes. The demo uses a tumbling window of ten seconds.</aside>
+</section>
+
+<!-- 12 -->
+<section>
+  <p class="eyebrow">Question 4 · Idea 3: Time</p>
+  <h2>Picked up at 7:01. The phone had no signal.</h2>
+  <svg class="scene" data-scene="watermark" viewBox="0 0 1100 370"></svg>
+  <p class="ask"><b>Ask the room</b> The event reaches Flink at 7:04. Does it count for 7:01 or for 7:04?</p>
+  <aside class="notes">0:22. Riya's rider picks up the order at 7:01 inside a basement, no network. Other events keep arriving. Poll by hands. Answer: 7:01, when it happened (event time), not when we heard about it (processing time). But then how long do we wait?</aside>
+</section>
+
+<!-- 13 -->
+<section>
+  <p class="eyebrow">Question 4 · Watermarks</p>
+  <h2>Wait a little for latecomers, then close</h2>
+  <svg class="scene" data-scene="watermark" data-base="1" viewBox="0 0 1100 370"></svg>
+  <span class="fragment"></span><span class="fragment"></span>
+  <aside class="notes">0:25. A teacher collecting exam papers waits two minutes for latecomers, then closes the pile. The blue line is that rule: latest event seen, minus two minutes. Press: the tunnel event lands and is still counted. Press: newer events push the watermark past 7:05 and the window closes with its final answer.</aside>
+</section>
+
+<!-- 14 -->
+<section>
+  <p class="eyebrow">Question 5 · Idea 4: Checkpoints</p>
+  <h2>A save point, like in a video game</h2>
+  <svg class="scene" data-scene="checkpoint" viewBox="0 0 1100 370"></svg>
+  <span class="fragment"></span><span class="fragment"></span><span class="fragment"></span>
+  <aside class="notes">0:27. Press: Flink saves a copy of its state every few seconds. Press: crash, memory is gone. Press: restore the copy, re-read the events that came after it, continue. Each order is counted exactly once. We will do this for real in ten minutes.</aside>
+</section>
+
+<!-- 15 -->
+<section>
+  <span class="tag">Deep dive</span>
+  <p class="eyebrow">Under the hood</p>
+  <h2>One manager, many workers</h2>
+  <div class="arch">
+    <div class="box"><b>Your job</b><span>SQL, Java or Python</span></div>
+    <div class="arrow"></div>
+    <div class="box"><b>JobManager</b><span>Plans the job, triggers checkpoints, restarts what fails</span></div>
+    <div class="arrow"></div>
+    <div class="workers">
+      <div class="box"><b>TaskManager</b><span>Runs the operators</span><div class="slots"><i></i><i></i><i class="free"></i><i class="free"></i></div></div>
+      <div class="box"><b>TaskManager</b><span>Runs the operators</span><div class="slots"><i></i><i></i><i class="free"></i><i class="free"></i></div></div>
+    </div>
+  </div>
+  <p class="muted small" style="margin-top:28px">Each small block is a slot. More slots in use means more of the job running in parallel.</p>
+  <aside class="notes">0:29. One minute. The demo has one JobManager and one TaskManager with four slots. The TaskManager is what we will crash.</aside>
+</section>
+
+<!-- 16 -->
+<section>
+  <p class="eyebrow">Question 6 · Putting it together</p>
+  <h2>Her card is used three times in ten seconds</h2>
+  <svg class="scene" data-scene="pipeline" data-variant="demo" data-base="1" viewBox="0 0 1100 300"></svg>
+  <p class="muted">Same three parts as before. Now we run it.</p>
+  <aside class="notes">0:30. Fake orders at 20 per second, Flink SQL in the middle, two results: busy restaurants and fraud alerts. Switch to the terminal.</aside>
+</section>
+
+<!-- 17 -->
+<section>
+  <p class="eyebrow">Live demo · 10 minutes</p>
+  <h2>Riya's pipeline, on this laptop</h2>
+  <div class="cols">
+    <ol class="steps">
+      <li>Start Flink: a manager and a worker</li>
+      <li>Watch the raw stream</li>
+      <li>Count orders per restaurant, every 10 s</li>
+      <li>Find the watermark in the table</li>
+      <li>Raise fraud alerts</li>
+      <li>Crash the worker</li>
+    </ol>
+<pre>docker compose up -d
+docker compose run --rm sql-client
+
+<i>-- paste from queries.sql, then:</i>
+docker compose logs -f taskmanager
+docker compose restart taskmanager</pre>
+  </div>
+  <p class="ask"><b>Ask the room</b> How many alerts in the next ten seconds? Then: count down 3, 2, 1 for the crash.</p>
+  <aside class="notes">0:31. Web UI at localhost:8081. Step 3 is the operators and windows slides. Step 4: open init.sql, point at the WATERMARK line. Step 5: ask for predictions first. Step 6: room counts down, run the restart, show the job go RESTARTING then RUNNING and alerts resume. If anything fails, play the recorded fallback.</aside>
+</section>
+
+<!-- 18 -->
+<section>
+  <span class="tag">Deep dive</span>
+  <p class="eyebrow">Beyond the demo</p>
+  <h2>What changes in production</h2>
+  <ul class="list">
+    <li><b>Backpressure</b><span>A slow sink slows the whole pipeline. Watch it in the Web UI.</span></li>
+    <li><b>State size</b><span>Large state moves to disk with RocksDB. Give old state an expiry.</span></li>
+    <li><b>Late data</b><span>Decide how long to wait, and where the too-late events go.</span></li>
+    <li><b>Schema changes</b><span>Events change shape over time. Plan for it from day one.</span></li>
+    <li><b>Monitoring</b><span>Track consumer lag and checkpoint duration first.</span></li>
+  </ul>
+  <aside class="notes">0:41. For the professionals, one line each. Students: these are the five things you will meet in your first job with Flink.</aside>
+</section>
+
+<!-- 19 -->
+<section>
+  <p class="eyebrow">Your turn</p>
+  <h2>Try it tonight</h2>
+  <div class="cols">
+    <div>
+      <p class="lead">You need Docker and three files. No Kafka, no cloud account.</p>
+      <p class="muted">github.com/nkthakur48/flink-realtime-pipelines</p>
+    </div>
+<pre>docker compose up -d
+docker compose run --rm sql-client
+<i>-- open http://localhost:8081</i></pre>
+  </div>
+  <ol class="qlist plain" style="margin-top:36px">
+    <li>Change the window from 10 seconds to 1 minute.</li>
+    <li>Change the fraud rule from 3 orders to 2. What happens to the alerts?</li>
+    <li>Restart the worker and watch it recover.</li>
+  </ol>
+  <aside class="notes">0:45. Replace the link placeholder with your repo or a QR code. The three exercises map to windows, state and checkpoints.</aside>
+</section>
+
+<!-- 20 -->
+<section>
+  <p class="eyebrow">Back to Riya</p>
+  <h2>Six questions, six answers. Now yours.</h2>
+  <ol class="qlist answers">
+    <li>How does the app react within seconds? <span>It processes a stream, not a batch</span></li>
+    <li>How does the restaurant know it is busy? <span>Operators keep state per key</span></li>
+    <li>“Busy” over what period? <span>A window: tumbling, sliding or session</span></li>
+    <li>The rider in the tunnel? <span>Event time, and a watermark that waits</span></li>
+    <li>A server dies mid-rush? <span>Restore from the last checkpoint</span></li>
+    <li>Three payments in ten seconds? <span>One SQL query, running all the time</span></li>
+  </ol>
+  <aside class="notes">0:47. Ask the room to answer each one before you read it. Then Q&amp;A for ten minutes with this slide up.</aside>
+</section>
+
+<!-- 22 -->
+<section>
+  <p class="eyebrow">Q&amp;A · 10 minutes</p>
+  <div class="about thanks">
+    <div class="who">
+      <h1>Questions?</h1>
+      <p class="lead">Thank you for your time.</p>
+      <ul class="list">
+        <li><b>Demo files</b><span class="mono">github.com/nkthakur48/flink-realtime-pipelines</span></li>
+        <li><b>LinkedIn</b><span class="mono">linkedin.com/in/nishantkthakur</span></li>
+        <li><b>GitHub</b><span class="mono">github.com/nkthakur48</span></li>
+      </ul>
+    </div>
+    <div class="qrbox">
+      <img src="img/linkedin-qr.png" alt="LinkedIn QR code">
+      <span class="lab">Scan to connect</span>
+    </div>
+  </div>
+  <aside class="notes">0:48. Leave this up for the whole Q&amp;A. If the room is quiet, ask: which of the six ideas would you try first? Repeat each question before you answer so the back of the room hears it.</aside>
+</section>
+
+</div></div>
+<script src="vendor/reveal/reveal.js"></script>
+<script src="vendor/reveal/notes.js"></script>
+<script src="scenes.js"></script>
+<script>
+  Reveal.initialize({
+    width: 1280, height: 720, margin: 0.03, center: false, hash: true,
+    controls: false, progress: true, slideNumber: 'c/t', transition: 'fade', transitionSpeed: 'fast',
+    plugins: [RevealNotes],
+  });
+</script>
+</body>
+</html>
