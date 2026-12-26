@@ -1,5 +1,8 @@
 -- Paste these one at a time into the SQL client. Press Q to leave a live result.
 
+-- 0. Options Tableu View Setup
+SET 'sql-client.execution.result-mode' = 'tableau';
+
 -- 1. The raw stream: events never stop
 SELECT * FROM orders;
 
