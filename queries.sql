@@ -1,6 +1,6 @@
--- Paste these one at a time into the SQL client. Press Q to leave a live result.
+-- Paste these one at a time into the SQL client. Press Ctrl+C to leave a live result.
 
--- 0. Options Tableu View Setup
+-- 0. Optional: tableau view (results print as a scrolling table)
 SET 'sql-client.execution.result-mode' = 'tableau';
 
 -- 1. The raw stream: events never stop

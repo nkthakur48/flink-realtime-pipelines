@@ -41,7 +41,7 @@ The first run downloads the Flink image (about 1.4 GB), so do it before you need
 
 Then paste the queries from [`queries.sql`](queries.sql) into the SQL prompt, one at a time:
 
-1. **The raw stream.** `SELECT * FROM orders;` Fake orders arrive at 20 per second and never stop. Press `Q` to leave.
+1. **The raw stream.** `SELECT * FROM orders;` Fake orders arrive at 20 per second and never stop. Press `Ctrl+C` to leave.
 2. **Windows.** Orders and revenue per restaurant, every 10 seconds. The numbers update live.
 3. **A real pipeline.** An `INSERT INTO` that flags any card with 3 or more orders in 10 seconds. It runs in the background; see the job in the Web UI.
 4. **See the alerts.** In a second terminal:
