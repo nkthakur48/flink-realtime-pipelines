@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinner Rush: Stream City</title>
+<style>
+@font-face { font-family: "Plex Sans"; font-weight: 400; src: url(../slides/vendor/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Plex Sans"; font-weight: 600; src: url(../slides/vendor/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 500; src: url(../slides/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+:root { --ink: #0e1122; --red: #ff4a2e; --blue: #6f9bff; --yellow: #ffc02e; --mint: #4fe8c0; --muted: #b4bbdc; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--ink); color: #fff; font: 400 17px/1.45 "Plex Sans", system-ui, sans-serif; }
+canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+.plate { background: rgba(14, 17, 34, .86); padding: 14px 18px; }
+kbd { font: 500 14px/1 "Plex Mono", monospace; border: 1px solid #6b74a4; padding: 3px 7px; margin-right: 4px; }
+
+#hud > * { position: fixed; }
+#goal { left: 24px; top: 24px; max-width: 340px; border-left: 5px solid var(--red); }
+#goal b { display: block; font-size: 21px; line-height: 1.25; }
+#goal span { color: var(--muted); }
+#time, #count { right: 24px; top: 24px; display: grid; grid-template-columns: auto auto; gap: 2px 22px; }
+#time span, #count span { color: var(--muted); }
+#time output, #count output { font: 500 20px/1.4 "Plex Mono", monospace; text-align: right; }
+#time .big, #count .big { color: #fff; font-size: 21px; font-weight: 600; margin-bottom: 6px; align-self: center; }
+#time output.big, #count output.big { font-size: 34px; line-height: 1; color: var(--mint); } #time output.soon, #count output.soon { color: var(--red); }
+#time .wm, #count .wm { color: var(--blue); border-top: 1px solid #4a5488; padding-top: 5px; margin-top: 3px; }
+#count .shop { color: #fff; } #count .shop::before { content: ""; display: inline-block; width: 11px; height: 11px; background: var(--c); margin-right: 9px; }
+#count.lost output:not(.wm) { color: var(--red); }
+#map { left: 24px; bottom: 24px; width: 210px; height: 230px; border: 3px solid var(--ink); }
+#ride { right: 24px; bottom: 24px; width: 190px; }
+#speed { font: 500 34px/1 "Plex Mono", monospace; }
+#ride .bar { height: 9px; background: #333b66; margin-top: 10px; }
+#boost { height: 100%; background: var(--yellow); transform-origin: left; }
+#say { left: 50%; bottom: 36px; transform: translateX(-50%); width: min(600px, calc(100vw - 500px)); display: flex; gap: 16px; align-items: center; }
+#say i { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font: 600 24px/1 "Plex Sans"; color: var(--ink); }
+#say b { display: block; }
+#say p { font-size: 19px; line-height: 1.4; }
+#toast { left: 0; right: 0; top: 12%; text-align: center; font-size: clamp(34px, 5vw, 68px); font-weight: 600; line-height: 1.05; letter-spacing: -.02em; text-shadow: 0 3px 24px #000b; pointer-events: none; }
+#toast small { display: block; font-size: 21px; font-weight: 400; letter-spacing: 0; margin-top: 12px; }
+
+.screen { position: fixed; inset: 0; display: grid; align-content: center; padding: 6vh 7vw; }
+.screen h1 { font-size: clamp(56px, 10vw, 148px); font-weight: 600; line-height: .9; letter-spacing: -.045em; }
+.screen h1 em { font-style: normal; color: var(--red); }
+#title { background: linear-gradient(90deg, #0b0e1ff2 0%, #0b0e1fa8 45%, transparent 75%); justify-items: start; }
+#title p { font-size: 22px; max-width: 30em; margin: 26px 0 30px; }
+#title .keys { max-width: none; font-size: 16px; color: var(--muted); margin: 28px 0 0; line-height: 2; }
+.modal { background: rgba(8, 10, 24, .6); justify-items: center; }
+.card { background: var(--ink); padding: 34px 38px; width: min(780px, 100%); max-height: 92vh; overflow: auto; }
+.card h2 { font-size: 38px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 12px; }
+.card p { font-size: 19px; margin-bottom: 16px; max-width: 60ch; }
+.card code { display: block; font: 500 16px/1.5 "Plex Mono", monospace; background: #1b2144; padding: 13px 16px; margin-bottom: 20px; overflow-wrap: anywhere; }
+.card dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin-bottom: 20px; }
+.card dt { font-weight: 600; } .card dd { margin: 0; color: var(--muted); }
+button { font: 600 18px/1.2 "Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--yellow); border: 0; padding: 15px 24px; cursor: pointer; }
+button:hover { background: #ffd673; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+button.quiet { background: #2b335f; color: #fff; } button.quiet:hover { background: #3a447c; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+#title .missions { display: grid; grid-template-columns: repeat(2, 290px); gap: 12px; }
+#title .missions button { text-align: left; } .missions strong { display: block; font-size: 25px; } .missions span { font-weight: 400; font-size: 16px; }
+#choose .row button { flex: 1 1 180px; text-align: left; background: #232a54; color: #fff; }
+#choose .row button:hover { background: #33407c; }
+#choose .row strong { display: block; font-size: 32px; color: var(--yellow); margin-bottom: 4px; }
+#choose .row span { font-weight: 400; font-size: 16px; }
+#stars { font-size: 46px; line-height: 1; color: #39426f; margin-bottom: 14px; letter-spacing: 6px; }
+#stars b { color: var(--yellow); }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the city"></canvas>
+
+<div id="hud" hidden>
+  <div id="goal" class="plate"><b></b><span></span></div>
+  <div id="time" class="plate" hidden>
+    <span class="big">Green hall closes in</span><output id="tLeft" class="big"></output>
+    <span>Latest event seen</span><output id="tMax"></output>
+    <span>Professor waits</span><output id="tWait"></output>
+    <span class="wm">Watermark</span><output id="tWm" class="wm"></output>
+  </div>
+  <div id="count" class="plate" hidden>
+    <span class="big">Rush ends in</span><output id="cLeft" class="big"></output>
+    <span>Orders counted</span><output id="cAll"></output>
+    <span class="shop" style="--c:#ff6a4a">Biryani House</span><output></output>
+    <span class="shop" style="--c:#7aa2ff">Pizza Palace</span><output></output>
+    <span class="shop" style="--c:#ffcf55">Burger Barn</span><output></output>
+    <span class="wm" id="cLast">Last save</span><output id="cSave" class="wm"></output>
+  </div>
+  <canvas id="map" width="420" height="460" aria-label="Map"></canvas>
+  <div id="ride" class="plate"><span id="speed">0</span> km/h<div class="bar"><div id="boost"></div></div></div>
+  <div id="say" class="plate" role="status" hidden><i></i><p></p></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<section id="title" class="screen">
+  <h1>Dinner<br>Rush</h1>
+  <p>It is just after 7:00 pm in Stream City, and every order in town runs through you. Pick a mission.</p>
+  <div class="missions">
+    <button id="play" data-mission="heads"><strong>1. Head Count</strong><span>Which restaurant is busiest?</span></button>
+    <button data-mission="hour"><strong>2. Rush Hour</strong><span>Busy, but over what period?</span></button>
+    <button data-mission="tunnel"><strong>3. Tunnel Run</strong><span>Riya's order is late. Will it still count?</span></button>
+    <button data-mission="blackout"><strong>4. Blackout</strong><span>The city will crash. What can you save?</span></button>
+  </div>
+  <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to ride &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> drift<br><kbd>Esc</kbd> pause &nbsp; <kbd>M</kbd> sound &nbsp; <kbd>N</kbd> radio &nbsp; <kbd>R</kbd> restart &nbsp; <kbd>1</kbd> to <kbd>4</kbd> jump to a mission</p>
+</section>
+
+<section id="choose" class="screen modal" hidden>
+  <div class="card">
+    <h2>How long should I wait for latecomers?</h2>
+    <p>I close the 7:00–7:05 count once my wall of light passes 7:05. The wall stays this far behind the latest order I have seen.</p>
+    <div class="row">
+      <button data-wait="0"><strong>0 min</strong><span>Close at once. Fastest answer.</span></button>
+      <button data-wait="2"><strong>2 min</strong><span>Wait a little.</span></button>
+      <button data-wait="5"><strong>5 min</strong><span>Wait a lot. Riya waits too.</span></button>
+    </div>
+  </div>
+</section>
+
+<section id="result" class="screen modal" hidden>
+  <div class="card">
+    <div id="stars" role="img" aria-label="Mission star rating"></div>
+    <h2></h2><p></p>
+    <dl></dl>
+    <code></code>
+    <div class="row"><button id="again"></button><button id="other" class="quiet"></button><button id="roam" class="quiet">Ride around the city</button></div>
+  </div>
+</section>
+
+<section id="pause" class="screen modal" hidden>
+  <div class="card"><h2>Paused</h2><div class="row"><button id="resume">Keep riding</button><button id="restart" class="quiet">Restart the mission</button><button id="menu" class="quiet">All missions</button></div></div>
+</section>
+
+<script src="vendor/three.min.js"></script>
+<script src="logic.js"></script>
+<script src="world.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+<script src="missions.js"></script>
+</body>
+</html>

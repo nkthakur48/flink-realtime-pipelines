@@ -100,6 +100,21 @@ If the speaker notes window does not open from a `file://` page, serve the folde
 cd slides && python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
+## Play the game
+
+Open `game/index.html` in a laptop browser. No install and no internet needed.
+
+**Dinner Rush: Stream City** has four missions so far, in the order of the talk. The Flink rules they use are in `game/logic.js`; check them with `node game/logic.js`.
+
+| Key | Mission | Teaches |
+|---|---|---|
+| `1` | Head Count | Filter, keyBy and state |
+| `2` | Rush Hour | Tumbling, sliding and session windows |
+| `3` | Tunnel Run | Event time and watermarks |
+| `4` | Blackout | Checkpoints and exactly-once state |
+
+In Blackout, `C` crashes the city on demand, for a countdown with the room.
+
 ## Troubleshooting
 
 - **Port 8081 is already in use.** Stop whatever uses it, or change `"8081:8081"` in `docker-compose.yml`.
@@ -115,4 +130,4 @@ cd slides && python3 -m http.server 8000   # then open http://localhost:8000
 
 ## Licence
 
-MIT for the code, queries and slides, see [LICENSE](LICENSE). The slides bundle [reveal.js](https://revealjs.com/) (MIT) and IBM Plex fonts (SIL Open Font License).
+MIT for the code, queries and slides, see [LICENSE](LICENSE). The game bundles [three.js](https://threejs.org/) (MIT). The slides bundle [reveal.js](https://revealjs.com/) (MIT) and IBM Plex fonts (SIL Open Font License).
