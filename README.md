@@ -2,6 +2,8 @@
 
 Slides and a runnable demo from the Apache Flink Meetup, Ofis Square, Noida, 26 December 2026.
 
+**[Start here](https://nkthakur48.github.io/flink-realtime-pipelines/)** · [Play the game](https://nkthakur48.github.io/flink-realtime-pipelines/game/) · [Open the slides](https://nkthakur48.github.io/flink-realtime-pipelines/slides/)
+
 Speaker: [Nishant Kumar Thakur](https://www.linkedin.com/in/nishantkthakur) · [github.com/nkthakur48](https://github.com/nkthakur48)
 
 The whole talk follows one story. **Riya orders a biryani at 7:00 pm**, and her order raises six questions. Each question is one Flink idea:
@@ -22,6 +24,8 @@ docker-compose.yml   Flink cluster (1 JobManager, 1 TaskManager) and a SQL clien
 init.sql             Creates the fake order stream and the alert sink
 queries.sql          The four demo queries, paste them one at a time
 slides/              The deck (reveal.js, works offline)
+game/                Dinner Rush, the 3D game
+index.html, landing/ The landing page
 ```
 
 ## Run the demo

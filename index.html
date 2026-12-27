@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Apache Flink from one dinner order: game, slides and demo</title>
+<meta name="description" content="Riya orders a biryani at 7:00 pm. Six questions about her order explain streams, state, windows, watermarks and checkpoints, with a 3D game, slides and a demo.">
+<meta name="theme-color" content="#12161c">
+<link rel="canonical" href="https://nkthakur48.github.io/flink-realtime-pipelines/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1122'/%3E%3Cpath d='M7 5l7 7h4l7-7v14a9 9 0 0 1-18 0z' fill='%23f08a3c'/%3E%3Ccircle cx='12' cy='18' r='2.4' fill='%237df5ff'/%3E%3Ccircle cx='20' cy='18' r='2.4' fill='%237df5ff'/%3E%3C/svg%3E">
+<!-- Link previews. The addresses must be absolute: change them if the site moves. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Learn Apache Flink from one dinner order">
+<meta property="og:description" content="Six questions about one biryani explain streams, state, windows, watermarks and checkpoints. Play the 3D game, open the slides, run the demo.">
+<meta property="og:url" content="https://nkthakur48.github.io/flink-realtime-pipelines/">
+<meta property="og:image" content="https://nkthakur48.github.io/flink-realtime-pipelines/game/preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Flink, an orange squirrel robot on a red scooter, riding through a neon city at night">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face { font-family: "Plex Sans"; font-weight: 400; font-display: swap; src: url(slides/vendor/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Plex Sans"; font-weight: 600; font-display: swap; src: url(slides/vendor/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 400; font-display: swap; src: url(slides/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); }
+:root { --ink: #12161c; --paper: #fff; --soft: #eef1f4; --red: #d4311c; --blue: #1d4fd7; --yellow: #f2b51d; --m: clamp(20px, 2.8vw, 48px); --big: clamp(40px, 6.4vw, 104px); --h2: clamp(32px, 4.3vw, 68px); }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font: 400 18px/1.55 "Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--ink); }
+img, video { display: block; width: 100%; height: 100%; object-fit: cover; }
+h1, h2 { font-weight: 600; letter-spacing: -.03em; line-height: 1; text-wrap: balance; }
+h2 { font-size: var(--h2); }
+p { max-width: 58ch; } p + p { margin-top: 1em; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.button { display: inline-block; font-weight: 600; text-decoration: none; padding: 16px 24px; background: var(--ink); color: var(--paper); transition: transform .2s; }
+.button.second { background: var(--soft); color: var(--ink); }
+.button:hover { transform: translateY(-3px); } .button:active { transform: none; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+/* first screen */
+.hero { position: relative; min-height: 100svh; color: var(--paper); display: flex; flex-direction: column; justify-content: space-between; padding: var(--m); overflow: hidden; }
+.hero img { position: absolute; inset: 0; object-position: 78% 50%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #12161ce0, #12161c8c 45%, #12161c00 68%); }
+.hero > :not(img) { position: relative; z-index: 1; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 28px; font-weight: 600; } nav a { text-decoration: none; padding: 6px 0; } nav a:hover { text-decoration: underline; } nav a:first-child { margin-right: auto; }
+.hero h1 { font-size: var(--big); max-width: 11.5em; } .hero p { font-size: 22px; line-height: 1.4; max-width: 30em; margin-top: 32px; }
+.hero .button { background: var(--red); } .hero .second { background: var(--paper); color: var(--ink); }
+
+/* Riya's receipt: the index of the page */
+.order { background: var(--red); color: var(--paper); padding: clamp(80px, 11vw, 168px) var(--m); display: grid; grid-template-columns: 1fr minmax(0, 620px); gap: 48px clamp(40px, 8vw, 140px); align-items: start; }
+.order > div p { font-size: 22px; line-height: 1.45; margin-top: 32px; max-width: 26em; }
+.slip { background: var(--paper); color: var(--ink); padding: 44px clamp(20px, 3vw, 44px) 64px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), 95% 100%, 90% calc(100% - 16px), 85% 100%, 80% calc(100% - 16px), 75% 100%, 70% calc(100% - 16px), 65% 100%, 60% calc(100% - 16px), 55% 100%, 50% calc(100% - 16px), 45% 100%, 40% calc(100% - 16px), 35% 100%, 30% calc(100% - 16px), 25% 100%, 20% calc(100% - 16px), 15% 100%, 10% calc(100% - 16px), 5% 100%, 0 calc(100% - 16px)); }
+.slip header { display: flex; justify-content: space-between; gap: 20px; font-size: 22px; font-weight: 600; line-height: 1.3; margin-bottom: 24px; } .slip header span:last-child { text-align: right; }
+.slip ol { list-style: none; padding: 0; } .slip li a { display: flex; align-items: baseline; gap: 10px; padding: 12px 0; text-decoration: none; }
+.slip li i { flex: 1; min-width: 20px; height: 4px; background: radial-gradient(circle, var(--ink) 1.6px, #0000 2px) 0 0 / 10px 4px; } .slip li b { font-weight: 600; text-align: right; } .slip li a:hover b { color: var(--red); }
+.slip .total { display: flex; justify-content: space-between; background: var(--ink); color: var(--paper); font-weight: 600; margin: 24px calc(-1 * clamp(20px, 3vw, 44px)) 0; padding: 14px clamp(20px, 3vw, 44px); }
+
+/* one sheet per question */
+.sheet { min-height: 100svh; display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); }
+.sheet .text { padding: clamp(64px, 7vw, 112px) var(--m); display: flex; flex-direction: column; justify-content: space-between; gap: 48px; }
+.sheet .text h2 + p, .live h2 + p { font-size: 22px; line-height: 1.4; margin-top: 28px; font-weight: 600; max-width: 28em; }
+.sheet .text p { font-size: 20px; }
+.sheet figure { margin: 0; min-height: 0; position: relative; overflow: hidden; } .sheet figure > * { position: absolute; inset: 0; }
+.yellow { background: var(--yellow); } .blue { background: var(--blue); color: var(--paper); } .night { background: var(--ink); color: var(--paper); }
+.blue .button, .night .button { background: var(--paper); color: var(--ink); } .blue .second, .night .second { background: #ffffff26; color: var(--paper); } .yellow .second { background: #ffffff8c; }
+.flip figure { order: -1; }
+
+/* the window switcher */
+.live { background: var(--soft); padding: clamp(80px, 9vw, 144px) var(--m); display: grid; gap: 56px; }
+.live .top { display: grid; grid-template-columns: 1fr 1fr; gap: 32px var(--m); align-items: end; }
+.live .second { background: var(--paper); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; } .tabs button { font: 600 18px/1.2 "Plex Sans", system-ui, sans-serif; border: 0; padding: 14px 22px; background: var(--paper); color: var(--ink); cursor: pointer; } .tabs button:hover { background: #dbe1e8; } .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.time { position: relative; height: 330px; background: var(--paper); padding: 0 3%; } .time > div { position: relative; height: 100%; }
+.win { position: absolute; background: #1d4fd729; display: flex; justify-content: center; font-weight: 600; font-size: 32px; line-height: 1; padding-top: 14px; transition: opacity .35s, transform .35s; } .win.alt { align-items: flex-end; padding: 0 0 14px; background: #d4311c26; } .win.hot { color: var(--red); }
+@starting-style { .win { opacity: 0; transform: translateY(14px); } }
+.dot { position: absolute; top: 44%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: var(--ink); } .tick { position: absolute; bottom: 14px; transform: translateX(-50%); font-size: 16px; font-variant-numeric: tabular-nums; }
+#verdict { font-size: 22px; line-height: 1.4; max-width: 44em; min-height: 2.8em; }
+
+.wide { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 52svh) auto; } .wide .text { display: grid; grid-template-columns: 1fr 1fr; gap: 32px var(--m); padding-block: 72px; } .wide .links { margin-top: 28px; }
+
+.take { background: var(--paper); padding: clamp(80px, 11vw, 168px) var(--m); display: grid; grid-template-columns: 7fr 5fr; gap: 40px clamp(40px, 6vw, 100px); align-items: start; }
+.take h2 { grid-column: 1 / -1; } .take a.pic { display: block; overflow: hidden; background: var(--soft); padding: clamp(12px, 2vw, 28px); } .take a.pic img { height: auto; transition: transform .5s; } .take a.pic:hover img { transform: scale(1.02); }
+pre { font: 400 16px/1.7 "Plex Mono", monospace; background: var(--ink); color: var(--paper); padding: 24px; overflow-x: auto; margin: 24px 0; }
+.take h3 { font-size: 22px; font-weight: 600; line-height: 1.3; margin-bottom: 12px; } .take a.pic + p { margin-top: 24px; }
+
+footer { background: var(--red); color: var(--paper); padding: clamp(80px, 9vw, 144px) var(--m) var(--m); display: grid; grid-template-columns: 1fr auto; gap: 40px var(--m); align-items: end; }
+footer img { width: clamp(140px, 17vw, 260px); height: auto; } footer p { font-size: 22px; line-height: 1.4; margin-top: 28px; } footer .links { gap: 8px 28px; font-weight: 600; } footer small { grid-column: 1 / -1; font-size: 16px; }
+
+/* things rise in as they arrive; without script or with reduced motion they are simply there */
+.js [data-in] { opacity: 0; transform: translateY(26px); transition: opacity .7s, transform .7s cubic-bezier(.2, .7, .2, 1); } .js [data-in].in { opacity: 1; transform: none; }
+.js [data-in]:nth-child(2) { transition-delay: .08s; } .js [data-in]:nth-child(3) { transition-delay: .16s; } .js [data-in]:nth-child(4) { transition-delay: .24s; }
+@media (max-width: 860px) {
+  .order, .sheet, .live .top, .wide .text, .take { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-bottom: 32px; } .hero img { object-position: 82% 50%; height: 62%; } .hero::after { background: linear-gradient(0deg, #12161c 38%, #12161c00 62%); } nav a:not(:first-child) { display: none; }
+  .hero p, .order > div p, .sheet .text h2 + p, .live h2 + p, #verdict, footer p { font-size: 18px; margin-top: 20px; } .hero .links { margin-top: 24px; }
+  .sheet { min-height: 0; } .sheet figure { order: -1; aspect-ratio: 4 / 3; } .sheet .text { gap: 28px; padding-block: 48px 64px; } .wide { grid-template-rows: auto auto; }
+  .slip header { font-size: 18px; } .slip li a { font-size: 16px; } .win { font-size: 22px; } .time { height: 260px; padding: 0 8%; } .sheet .text p { font-size: 18px; } .dot { width: 12px; height: 12px; margin: -6px; } .tick:nth-of-type(even) { display: none; }
+  footer { grid-template-columns: 1fr; } footer img { order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .js [data-in], .win, .button, .take a.pic img { opacity: 1; transform: none !important; transition: none; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <img src="landing/hero.jpg" width="2000" height="1125" alt="Flink, an orange squirrel robot, rides a red scooter through a neon city at night" fetchpriority="high">
+  <nav aria-label="Main"><a href="#top">Flink, one order at a time</a><a href="#order">Concepts</a><a href="slides/">Slides</a><a href="#run">Demo</a><a href="game/">Game</a></nav>
+  <div id="top">
+    <h1>Learn Flink from one dinner order</h1>
+    <p>Apache Flink computes on events as they arrive. One biryani, six questions and a 3D racing game show you how it works.</p>
+    <div class="links"><a class="button" href="game/">Play the game</a><a class="button second" href="slides/">Open the slides</a></div>
+  </div>
+</header>
+
+<main>
+<section class="order" id="order">
+  <div data-in><h2>One order, six questions</h2><p>Riya orders a biryani at 7:00 pm. Seconds later her phone knows when it will arrive. Every question about how that works leads to one idea in Flink.</p></div>
+  <div class="slip" data-in>
+    <header><span>Biryani House<br>For Riya</span><span>7:00 pm<br>24 min</span></header>
+    <ol>
+      <li><a href="#streams">How is it so fast?<i></i><b>Streams</b></a></li>
+      <li><a href="#state">Is the kitchen busy?<i></i><b>State</b></a></li>
+      <li><a href="#windows">Busy since when?<i></i><b>Windows</b></a></li>
+      <li><a href="#time">What if news is late?<i></i><b>Watermarks</b></a></li>
+      <li><a href="#checkpoints">What if a server dies?<i></i><b>Checkpoints</b></a></li>
+      <li><a href="#pipeline">Is her card safe?<i></i><b>A full pipeline</b></a></li>
+    </ol>
+    <div class="total"><span>Total</span><span>One Flink job</span></div>
+  </div>
+</section>
+
+<section class="sheet" id="streams">
+  <div class="text">
+    <div data-in><h2>How does the app react in seconds?</h2><p>It handles each event the moment it arrives.</p></div>
+    <div data-in>
+      <p>Batch processing collects everything and answers later, like a bank statement at the end of the month. Stream processing answers every time, like the SMS you get for each payment.</p>
+      <p>Every pipeline has the same three parts. A source sends events: orders, payments, a rider's location. A process computes on them. A sink takes the result to a dashboard, a database or an alert.</p>
+      <div class="links"><a class="button" href="slides/#/4">See batch and stream</a><a class="button second" href="slides/#/6">See the three parts</a></div>
+    </div>
+  </div>
+  <figure><img src="landing/keyby.jpg" width="1400" height="933" loading="lazy" alt="In the game, Flink speeds down a street towards three coloured gates, one for each restaurant"></figure>
+</section>
+
+<section class="sheet yellow flip" id="state">
+  <div class="text">
+    <div data-in><h2>How does the kitchen know it is busy?</h2><p>Flink remembers a running total for each restaurant.</p></div>
+    <div data-in>
+      <p>First, filter drops the cancelled orders. Then keyBy sends every order for the same restaurant to the same place, so that place can hold the whole count.</p>
+      <p>The count it keeps between orders is called state. A cricket scorer does the same: they add to the total and never start again from zero.</p>
+      <div class="links"><a class="button" href="game/#heads">Play Head Count</a><a class="button second" href="slides/#/10">See the slide</a></div>
+    </div>
+  </div>
+  <figure><img src="landing/state.jpg" width="1400" height="933" loading="lazy" alt="Three towers in the game show the totals: Biryani 9, Pizza 7, Burger 4"></figure>
+</section>
+
+<section class="live" id="windows">
+  <div class="top">
+    <div data-in><h2>“Busy” over what period?</h2><p>A stream never ends, so a count needs a window of time. The same 11 orders give three different answers.</p></div>
+    <div class="tabs" role="group" aria-label="Type of window" data-in><button data-kind="tumbling" aria-pressed="true">Tumbling</button><button data-kind="sliding" aria-pressed="false">Sliding</button><button data-kind="session" aria-pressed="false">Session</button></div>
+  </div>
+  <div class="time" data-in><div id="chart" role="img"></div></div>
+  <div class="top">
+    <p id="verdict" aria-live="polite" data-in>Tumbling windows sit back to back, two minutes each. Every order counts once, but the rush around 7:04 is cut in half: 3 and 3.</p>
+    <div class="links" data-in><a class="button" href="game/#hour">Play Rush Hour</a><a class="button second" href="slides/#/11">See the slide</a></div>
+  </div>
+</section>
+
+<section class="sheet blue" id="time">
+  <div class="text">
+    <div data-in><h2>Which minute counts for a late rider?</h2><p>The minute it happened, if you wait long enough to hear about it.</p></div>
+    <div data-in>
+      <p>Riya's rider picks up the order at 7:01, inside a tunnel with no signal. Flink hears about it minutes later. Event time files it under 7:01, where it belongs.</p>
+      <p>A watermark decides how long to wait. It follows the latest event seen, minus a delay you choose. Once it passes the end of a window, the window closes. Wait too little and you lose orders. Wait too long and the answer is late.</p>
+      <div class="links"><a class="button" href="game/#tunnel">Play Tunnel Run</a><a class="button second" href="slides/#/12">See the slide</a></div>
+    </div>
+  </div>
+  <figure><img src="landing/watermark.jpg" width="1400" height="933" loading="lazy" alt="In the game, the watermark is a wall of blue light moving along a street towards the end of the 7:00 to 7:05 window"></figure>
+</section>
+
+<section class="sheet wide night" id="checkpoints">
+  <figure><img src="landing/blackout.jpg" width="1800" height="744" loading="lazy" alt="The game's city goes dark after a power cut, with only the sunset behind the towers"></figure>
+  <div class="text">
+    <div data-in><h2>A server dies. Is her order lost?</h2><p>No. Flink goes back to its last save and carries on.</p></div>
+    <div data-in>
+      <p>Every few seconds Flink saves a checkpoint: its totals, and its place in the stream. After a crash it restores both together and reads the later events again. In its totals, each order still counts exactly once.</p>
+      <div class="links"><a class="button" href="game/#blackout">Play Blackout</a><a class="button second" href="slides/#/14">See the slide</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet flip" id="pipeline">
+  <div class="text">
+    <div data-in><h2>Three payments in ten seconds. Fraud?</h2><p>One query that never stops running can tell you.</p></div>
+    <div data-in>
+      <p>Group payments by card, count them in a ten-second window and raise an alert at three. That is the live demo from the talk, and it puts these ideas together.</p>
+      <p>It also has a blind spot. A thief who pays twice before a tumbling window ends and twice after it goes unnoticed. The game lets him try it, then lets you fix the query.</p>
+      <div class="links"><a class="button" href="game/#swiper">Play The Swiper</a><a class="button second" href="slides/#/16">See the slide</a></div>
+    </div>
+  </div>
+  <figure><video src="landing/chase.mp4" poster="landing/chase.jpg" width="900" height="900" muted loop playsinline preload="none" aria-label="Game footage: Flink chases the card thief's red car through the city"></video></figure>
+</section>
+
+<section class="take" id="run">
+  <h2 data-in>Take it further</h2>
+  <div data-in>
+    <a class="pic" href="slides/"><img src="landing/slide.jpg" width="1400" height="788" loading="lazy" alt="A slide titled Wait a little for latecomers, then close, showing a watermark on a timeline"></a>
+    <p>The full deck has 22 slides with animated diagrams. Use the arrow keys to move and press S for the speaker notes.</p>
+    <div class="links"><a class="button" href="slides/">Open the slides</a></div>
+  </div>
+  <div data-in>
+    <h3>Run real Flink on your laptop</h3>
+    <p>You need Docker. There is no Kafka and no cloud account to set up.</p>
+<pre tabindex="0" aria-label="Commands to start the demo"><code>git clone https://github.com/nkthakur48/flink-realtime-pipelines.git
+cd flink-realtime-pipelines
+docker compose up -d
+docker compose run --rm sql-client</code></pre>
+    <p>Then paste in the queries one at a time. The first start downloads about 1.4 GB.</p>
+    <div class="links"><a class="button" href="https://github.com/nkthakur48/flink-realtime-pipelines#run-the-demo">Read the guide</a><a class="button second" href="https://github.com/nkthakur48/flink-realtime-pipelines/blob/main/queries.sql">See the queries</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div data-in>
+    <h2>Made for a Flink meetup</h2>
+    <p>Nishant Kumar Thakur, Senior Computer Scientist at Adobe, gave this talk at the Apache Flink Meetup in Noida on 26 December 2026.</p>
+    <div class="links"><a href="https://www.linkedin.com/in/nishantkthakur">LinkedIn</a><a href="https://github.com/nkthakur48">GitHub</a><a href="game/">Play the game</a><a href="slides/">Slides</a></div>
+  </div>
+  <img src="slides/img/nishant.jpg" loading="lazy" alt="Nishant Kumar Thakur" data-in>
+  <small>Free to use under the MIT licence. Apache Flink is a trademark of the Apache Software Foundation, which is not involved in this project.</small>
+</footer>
+
+<script src="game/logic.js"></script>
+<script>
+// The window switcher uses the game's own grouping code: group() and HOUR come from game/logic.js.
+const chart = document.getElementById('chart'), SPAN = 8, pct = t => t / SPAN * 100 + '%';
+const SAY = {
+  tumbling: 'Tumbling windows sit back to back, two minutes each. Every order counts once, but the rush around 7:04 is cut in half: 3 and 3.',
+  sliding: 'Sliding windows overlap, and a new one starts every minute. One of them sees all 6 orders of the rush, but every order is counted twice.',
+  session: 'Session windows stay open until it has been quiet for a minute. Each rush gets its own window, however long it lasts: 3, 6 and 2.',
+};
+function draw(kind) {
+  chart.innerHTML = '';
+  const add = (cls, css, text = '') => { const e = document.createElement('span'); e.className = cls; e.textContent = text; Object.assign(e.style, css); chart.append(e); };
+  for (let t = 0; t <= SPAN; t++) add('tick', { left: pct(t) }, `7:0${t}`);
+  const wins = group(kind, HOUR);
+  wins.forEach((w, i) => { const alt = i % 2 && kind === 'sliding'; add(`win${alt ? ' alt' : ''}${w.orders.length > 4 ? ' hot' : ''}`, { left: `calc(${pct(w.start)} + 2px)`, width: `calc(${pct(w.end - w.start)} - 4px)`, top: alt ? '32%' : '6%', height: kind === 'sliding' ? '50%' : '76%' }, w.orders.length); });
+  HOUR.forEach(t => add('dot', { left: pct(t) }));
+  chart.setAttribute('aria-label', `${kind} windows. Orders in each: ${wins.map(w => w.orders.length).join(', ')}`);
+  document.getElementById('verdict').textContent = SAY[kind];
+  document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === kind));
+}
+document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => draw(b.dataset.kind));
+draw('tumbling');
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.documentElement.classList.add('js');
+const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('[data-in]').forEach(e => seen.observe(e));
+const clip = document.querySelector('video');
+if (calm) clip.controls = true; else new IntersectionObserver(([e]) => e.isIntersecting ? clip.play().catch(() => {}) : clip.pause()).observe(clip);
+</script>
+</body>
+</html>

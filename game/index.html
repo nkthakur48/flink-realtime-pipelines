@@ -68,7 +68,12 @@ kbd { font: 500 14px/1 "Plex Mono", monospace; border: 1px solid #6b74a4; paddin
 #title { background: linear-gradient(90deg, #0b0e1ff2 0%, #0b0e1fa8 45%, transparent 75%); justify-items: start; }
 #title p { font-size: 22px; max-width: 30em; margin: 22px 0 26px; }
 @media (max-height: 760px) and (min-width: 700px) { #title h1 br { display: none; } #title { padding-block: 3vh; } #title p { margin: 14px 0 18px; } }
-#title .touch { display: none; } @media (hover: none) and (pointer: coarse) { #title .touch { display: block; border-left: 5px solid var(--red); padding-left: 14px; } #title .keys { display: none; } }
+#phone { display: none; }
+@media (pointer: coarse) { /* phones and tablets: same test as the script at the end of the page */
+  #view, #title { display: none; }
+  #phone { position: fixed; inset: 0; overflow: auto; display: grid; align-content: safe center; gap: 18px; padding: 28px; }
+  #phone img { width: 100%; max-width: 640px; height: auto; } #phone h1 { font-size: 32px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; } #phone p { font-size: 19px; max-width: 34em; }
+}
 #title .keys { max-width: none; font-size: 16px; color: var(--muted); margin: 28px 0 0; line-height: 2; }
 .modal { background: rgba(8, 10, 24, .6); justify-items: center; }
 .card { background: var(--ink); padding: 34px 38px; width: min(780px, 100%); max-height: 92vh; overflow: auto; }
@@ -93,6 +98,11 @@ button.quiet { background: #2b335f; color: #fff; } button.quiet:hover { backgrou
 </style>
 </head>
 <body>
+<main id="phone">
+  <img src="preview.jpg" width="1200" height="630" loading="lazy" alt="Flink, an orange squirrel robot on a red scooter, riding through a neon city at night">
+  <h1>Please open this on a laptop</h1>
+  <p>Dinner Rush is a 3D racing game that needs a keyboard, so it does not run on phones or tablets. Send yourself this link and play it on a bigger screen.</p>
+</main>
 <canvas id="view" aria-label="3D view of the city"></canvas>
 
 <div id="hud" hidden>
@@ -121,7 +131,6 @@ button.quiet { background: #2b335f; color: #fff; } button.quiet:hover { backgrou
 <section id="title" class="screen">
   <h1>Dinner <br>Rush</h1>
   <p>It is just after 7:00 pm in Stream City, and every order in town runs through you. Pick a mission.</p>
-  <p class="touch">You need a keyboard to ride. Open this page on a laptop.</p>
   <div class="missions">
     <button id="play" data-mission="heads"><strong>1. Head Count</strong><span>Which restaurant is busiest?</span></button>
     <button data-mission="hour"><strong>2. Rush Hour</strong><span>Busy, but over what period?</span></button>
@@ -159,12 +168,10 @@ button.quiet { background: #2b335f; color: #fff; } button.quiet:hover { backgrou
   <div class="card"><h2>Paused</h2><div class="row"><button id="resume">Keep riding</button><button id="restart" class="quiet">Restart the mission</button><button id="menu" class="quiet">All missions</button></div></div>
 </section>
 
-<script src="vendor/three.min.js"></script>
-<script src="logic.js"></script>
-<script src="world.js"></script>
-<script src="sound.js"></script>
-<script src="game.js"></script>
-<script src="missions.js"></script>
-<script src="swiper.js"></script>
+<script>
+// Phones only get the message above, not the game.
+if (!matchMedia('(pointer: coarse)').matches) for (const src of ['vendor/three.min.js', 'logic.js', 'world.js', 'sound.js', 'game.js', 'missions.js', 'swiper.js'])
+  document.body.append(Object.assign(document.createElement('script'), { src, async: false })); // async: false keeps the order
+</script>
 </body>
 </html>

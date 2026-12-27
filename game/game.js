@@ -591,4 +591,4 @@ renderer.setAnimationLoop(now => {
   if (!paused) tick(dt); else sound.frame(0, false, 1, false);
   post.render();
 });
-place(-80, 150, Math.PI); $('play').focus();
+place(-80, 150, Math.PI); ([...document.querySelectorAll('[data-mission]')].find(b => b.dataset.mission === location.hash.slice(1)) || $('play')).focus(); // game/#blackout has that mission ready: press Enter
