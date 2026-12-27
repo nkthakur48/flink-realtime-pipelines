@@ -13,9 +13,13 @@ const post = (() => {
   const mat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D t;' + fragmentShader });
   const bright = mat({ t: { value: null } }, 'void main(){ vec3 c=min(texture2D(t,v).rgb,vec3(6.)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.55,1.3,l),1.); }');
   const blur = mat({ t: { value: null }, d: { value: new THREE.Vector2() } }, 'uniform vec2 d; void main(){ vec3 c=texture2D(t,v).rgb*.227; c+=(texture2D(t,v+d*1.38).rgb+texture2D(t,v-d*1.38).rgb)*.316; c+=(texture2D(t,v+d*3.23).rgb+texture2D(t,v-d*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }');
-  const final = mat({ t: { value: null }, g: { value: null }, rush: { value: 0 }, grey: { value: 0 }, flash: { value: 0 } }, `uniform sampler2D g; uniform float rush, grey, flash;
-    void main(){ vec2 o=(v-.5)*rush*.02; vec3 c=vec3(texture2D(t,v+o).r,texture2D(t,v).g,texture2D(t,v-o).b)+texture2D(g,v).rgb*.75;
+  const final = mat({ t: { value: null }, g: { value: null }, rush: { value: 0 }, grey: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, seed: { value: 0 } }, `uniform sampler2D g; uniform float rush, grey, flash, speed, seed;
+    void main(){ vec2 o=(v-.5)*rush*.02; vec3 c=vec3(texture2D(t,v+o).r,texture2D(t,v).g,texture2D(t,v-o).b);
+      float edge=smoothstep(.27,.7,length((v-vec2(.5,.4))*vec2(1.25,1.))); float dither=fract(sin(dot(v,vec2(12.99,78.23))+seed)*43758.5);
+      if(speed>.01&&edge>.01){ vec2 d=(vec2(.5,.55)-v)*speed*edge*.13; vec3 s=c; for(int i=1;i<10;i++) s+=min(texture2D(t,v+d*(float(i)-dither)/9.).rgb,vec3(5.)); c=s/10.; } // the edges streak, the rider stays sharp
+      c+=texture2D(g,v).rgb*.75;
       c*=1.12; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2));
+      c=mix(c*vec3(.95,.99,1.06),c*vec3(1.05,1.01,.95),smoothstep(.15,.75,dot(c,vec3(.3,.6,.1))))+(dither-.5)*.022; // cool shadows, warm lights, a little grain
       c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*vec3(.8,.92,1.15),grey);
       c*=1.-.55*pow(length(v-.5)*1.25,2.6); gl_FragColor=vec4(mix(c,vec3(.8,1.,.93),flash),1.); }`);
   const pass = (m, src, dst) => { quad.material = m; m.uniforms.t.value = src.texture; renderer.setRenderTarget(dst); renderer.render(quad, cam); };
@@ -88,6 +92,8 @@ const marks = {
   next: marker(0xdfe6ff, 'Next order', 0, 0, 5),
   heads: marker(RED, 'Head Count', -200, 160, 8),
   hour: marker(PINK, 'Rush Hour', -225, 0, 8),
+  swiper: marker(RED, 'The Swiper', 0, 160, 8),
+  thief: marker(RED, 'The Swiper', 0, 0, 3.6),
   end: marker(MINT, '7:08', 214, 0, 10),
 };
 const only = (...names) => Object.entries(marks).forEach(([n, m]) => m.g.visible = m.on = names.includes(n));
@@ -165,11 +171,12 @@ function nextLine() {
   p.innerHTML = ''; p.append(Object.assign(document.createElement('b'), { textContent: l[0] }), l[1]);
   lineEnd = T + 1.8 + l[1].length * .045;
 }
-const show = id => ['title', 'choose', 'result', 'pause'].forEach(s => $(s).hidden = s !== id);
+const show = id => ['title', 'choose', 'result', 'pause'].forEach(s => $(s).hidden = s !== id); // the radio sits on the title and in the pause menu
+const radioTo = on => on ? $('pause').children[0].append($('radio')) : $('title').insertBefore($('radio'), $('title').querySelector('.keys'));
 
 /* ---------- mission ---------- */
 // missions: in the order of the talk. hooks: one per riding mode, called every frame. cleaners: tidy up after a mission.
-const missions = { heads: null, hour: null, tunnel: () => begin(), blackout: () => blackout() }, NAMES = { heads: 'Head Count', hour: 'Rush Hour', tunnel: 'Tunnel Run', blackout: 'Blackout' };
+const missions = { heads: null, hour: null, tunnel: () => begin(), blackout: () => blackout(), swiper: null }, NAMES = { heads: 'Head Count', hour: 'Rush Hour', tunnel: 'Tunnel Run', blackout: 'Blackout', swiper: 'The Swiper' };
 const hooks = {}, cleaners = [], nextMission = () => { const k = Object.keys(missions); return k[(k.indexOf(mission) + 1) % k.length]; };
 function clearMission() {
   cleaners.forEach(f => f());
@@ -355,20 +362,20 @@ function finish(ok) {
       'Ride again');
   });
 }
-function roam() { clearMission(); show(); mode = 'free'; only('prof', 'manager', 'heads', 'hour'); place(-80, 130, Math.PI); goal('Free ride', 'Every pillar of light starts a mission.'); }
-function pause(on) { if (['title', 'choose', 'result'].includes(mode)) return; paused = on; show(on ? 'pause' : undefined); if (on) $('resume').focus(); }
+function roam() { clearMission(); show(); mode = 'free'; only('prof', 'manager', 'heads', 'hour', 'swiper'); place(-80, 130, Math.PI); goal('Free ride', 'Every pillar of light starts a mission.'); }
+function pause(on) { if (['title', 'choose', 'result'].includes(mode)) return; paused = on; radioTo(on); show(on ? 'pause' : undefined); if (on) $('resume').focus(); }
 
 /* ---------- input ---------- */
 const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'boost', ShiftRight: 'boost' };
 hero.tail.forEach(t => t.x0 = t.position.x);
-const riding = () => ['call', 'tunnel', 'return', 'free', 'rush', 'count', 'sort'].includes(mode) && !paused;
+const riding = () => ['call', 'tunnel', 'return', 'free', 'rush', 'count', 'sort', 'swipe'].includes(mode) && !paused;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (MAP[e.code] && riding()) { keys[MAP[e.code]] = true; e.preventDefault(); }
   if (e.repeat) return;
   if (e.code === 'Escape') pause(!paused);
-  if (e.code === 'KeyM') sound.mute();
-  if (e.code === 'KeyN') toast(sound.tune(), '', 1.4);
+  if (e.code === 'KeyM') { sound.start(); sound.mute(); drawRadio(); }
+  if (e.code === 'KeyN') { sound.start(); sound.tune(); drawRadio(); toast(sound.names[sound.station()], 'on the radio', 1.4); }
   if (e.code === 'KeyE' && !paused) save();
   if (e.code === 'KeyC' && mode === 'rush' && !paused) { crashes.unshift(0); crash(); } // for the stage: crash on the room's countdown
   if (/^Digit[1-9]$/.test(e.code)) { const name = Object.keys(missions)[e.code[5] - 1]; if (name) go(name); }
@@ -379,9 +386,13 @@ addEventListener('keyup', e => { if (MAP[e.code]) keys[MAP[e.code]] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (riding()) pause(true); });
 const go = name => { sound.start(); paused = false; missions[name](); };
 const restart = () => { paused = false; mission === 'tunnel' ? choose() : missions[mission](); };
+sound.names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { sound.start(); sound.tune(i); if (sound.muted()) sound.mute(); drawRadio(); }; $('radio').append(b); });
+{ const b = document.createElement('button'); b.onclick = () => { sound.start(); sound.mute(); drawRadio(); }; $('radio').append(b); }
+function drawRadio() { const b = [...$('radio').querySelectorAll('button')], off = b.pop(); b.forEach((x, i) => x.setAttribute('aria-pressed', !sound.muted() && i === sound.station())); off.textContent = 'Off'; off.setAttribute('aria-pressed', sound.muted()); }
+drawRadio();
 document.querySelectorAll('[data-mission]').forEach(b => b.onclick = () => go(b.dataset.mission));
 $('other').onclick = () => go(nextMission());
-$('menu').onclick = () => { paused = false; clearMission(); only(); mode = 'title'; $('hud').hidden = true; show('title'); $('play').focus(); };
+$('menu').onclick = () => { paused = false; clearMission(); only(); mode = 'title'; radioTo(false); $('hud').hidden = true; show('title'); $('play').focus(); };
 $('again').onclick = $('restart').onclick = restart;
 $('roam').onclick = roam; $('resume').onclick = () => pause(false);
 document.querySelectorAll('[data-wait]').forEach(b => b.onclick = () => launch(+b.dataset.wait));
@@ -404,7 +415,7 @@ function ride(dt) {
   const boosting = on && keys.boost && gas > 0 && boost > .02, drift = on && keys.drift && f > 9;
   boost = clamp(boost + dt * (boosting ? -.34 : drift && turn ? .4 : .09));
   steer += (turn - steer) * Math.min(1, dt * (turn ? 4.5 : 9)); // the bars take a moment to turn
-  f += (gas * (boosting ? 44 : 26) - f * ((boosting ? .98 : gas ? .86 : 1.1) + steer * steer * .3)) * dt; // corners slow you a little
+  f += (gas * (boosting ? 54 : mode === 'count' ? 26 : 30) - f * ((boosting ? .98 : gas ? .86 : 1.1) + steer * steer * .3)) * dt; // corners slow you a little
   if (T < slowEnd) f -= f * 1.6 * dt; // taking a save costs a moment
   side *= Math.exp(-dt * (drift ? 1.6 : 6));
   heading += steer * dt * (drift ? 2.3 : 1.8 - .7 * clamp((f - 12) / 33)) * clamp(Math.abs(f) / 8) * (f < -.5 ? -1 : 1);
@@ -427,6 +438,19 @@ function ride(dt) {
   post.u.rush.value += ((boosting ? 1 : 0) - post.u.rush.value) * Math.min(1, dt * 6);
   return f;
 }
+// Road spray: soft puffs off the back wheel, lit red by the tail lamp.
+const SPRAY = 90, puffs = Array.from({ length: SPRAY }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3() })), sprayGeo = new THREE.BufferGeometry();
+sprayGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPRAY * 3), 3)); sprayGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SPRAY * 3), 3));
+const spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial(additive({ map: glowTex, vertexColors: true, size: 2.1 }))); spray.frustumCulled = false; scene.add(spray);
+let nextPuff = 0;
+function drawSpray(dt, f) {
+  const p = sprayGeo.attributes.position, c = sprayGeo.attributes.color, sx = Math.sin(heading), sz = Math.cos(heading);
+  if (f > 12 && Math.random() < f / 28) for (let n = 0; n < 2; n++) {
+    const q = puffs[nextPuff++ % SPRAY]; q.life = 1; q.p.set(pos.x - sx * 1.6 + (Math.random() - .5) * .7, .3, pos.z - sz * 1.6 + (Math.random() - .5) * .7); q.v.set(vel.x * .55 + (Math.random() - .5) * 3, 1 + Math.random() * 2.2, vel.z * .55 + (Math.random() - .5) * 3);
+  }
+  puffs.forEach((q, i) => { q.life = Math.max(0, q.life - dt * 1.9); q.p.addScaledVector(q.v, dt); q.v.multiplyScalar(1 - dt * 2); p.setXYZ(i, q.p.x, q.p.y, q.p.z); const k = q.life * q.life * .055; c.setXYZ(i, k * 1.7, k * .8, k * .85); });
+  p.needsUpdate = c.needsUpdate = true;
+}
 const tunnelNow = () => pos.z < -262 && Math.abs(pos.x) < TUNNEL_X;
 
 function moveCamera(dt, f) {
@@ -435,15 +459,15 @@ function moveCamera(dt, f) {
   if (shot) { p = shot.p; l = shot.l; k = 2.6; }
   else {
     camH += Math.atan2(Math.sin(heading - camH), Math.cos(heading - camH)) * Math.min(1, dt * 3.2);
-    const s = Math.sin(camH), c = Math.cos(camH), d = tunnelNow() ? 7.5 : 9;
-    p = _p.set(pos.x - s * d, tunnelNow() ? 4.6 : 5.2, pos.z - c * d); collide(p, .8);
-    l = new THREE.Vector3(pos.x + s * 7, 2.6, pos.z + c * 7); k = 11;
+    const s = Math.sin(camH), c = Math.cos(camH), d = 7.6;
+    p = _p.set(pos.x - s * d, 3.7, pos.z - c * d); collide(p, .8);
+    l = new THREE.Vector3(pos.x + s * 8, 2.7, pos.z + c * 8); k = 11;
   }
   camPos.lerp(p, 1 - Math.exp(-dt * k)); camLook.lerp(l, 1 - Math.exp(-dt * k));
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (!calm) { camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; }
   shake *= Math.exp(-dt * 5);
-  const fov = shot || calm ? 60 : 60 + clamp(f / 45) * 13;
+  const fov = shot || calm ? 60 : 60 + clamp(f / 55) * 24;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
 }
 
@@ -456,13 +480,14 @@ const mapBase = (() => {
   g.fillStyle = '#11142a'; g.fillRect(0, mz(252), 420, 60); g.fillRect(0, 0, mx(-252), 460); g.fillRect(mx(252), 0, 60, 460);
   return c;
 })();
-function drawMap() {
-  mc.drawImage(mapBase, 0, 0);
+function drawMap() { // turns with you, straight ahead is up
+  mc.setTransform(1, 0, 0, 1, 0, 0); mc.fillStyle = '#11142a'; mc.fillRect(0, 0, 440, 440);
   if (tunnelNow()) {
-    mc.fillStyle = 'rgba(14,17,34,.8)'; mc.fillRect(0, 0, 420, 460);
-    for (let i = 0; i < 90; i++) { mc.fillStyle = `rgba(200,210,255,${Math.random() * .3})`; mc.fillRect(Math.random() * 420, Math.random() * 460, 60, 3); }
-    mc.fillStyle = '#fff'; mc.font = '600 40px "Plex Sans", sans-serif'; mc.textAlign = 'center'; mc.fillText('No signal', 210, 240); return;
+    mc.fillStyle = 'rgba(14,17,34,.8)'; mc.fillRect(0, 0, 440, 440);
+    for (let i = 0; i < 90; i++) { mc.fillStyle = `rgba(200,210,255,${Math.random() * .3})`; mc.fillRect(Math.random() * 420, Math.random() * 440, 60, 3); }
+    mc.fillStyle = '#fff'; mc.font = '600 40px "Plex Sans", sans-serif'; mc.textAlign = 'center'; mc.fillText('No signal', 220, 232); return;
   }
+  const Z = 1.75; mc.translate(220, 270); mc.rotate(heading - Math.PI); mc.scale(Z, Z); mc.translate(-mx(pos.x), -mz(pos.z)); mc.drawImage(mapBase, 0, 0);
   if (mission === 'tunnel') for (const h of halls) { mc.fillStyle = h.start ? 'rgba(255,111,174,.45)' : 'rgba(79,232,192,.45)'; mc.fillRect(mx(roadX(h.start)), mz(-17), 200 * MS, 34 * MS); }
   if (wall.visible) { mc.fillStyle = '#6f9bff'; mc.fillRect(mx(wall.position.x) - 3, mz(-245), 6, 490 * MS); }
   if (job) {
@@ -473,8 +498,13 @@ function drawMap() {
   for (const m of Object.values(marks)) if (m.on) {
     const o = m === marks.b ? 5 : 0; mc.strokeStyle = '#' + C(m.color).getHexString(); mc.lineWidth = 7; mc.beginPath(); m.path.forEach(([x, z]) => mc.lineTo(mx(x) + o, mz(z) + o)); mc.stroke();
   }
-  for (const m of Object.values(marks)) if (m.on) { mc.fillStyle = '#' + C(m.color).getHexString(); mc.strokeStyle = '#fff'; mc.lineWidth = 4; mc.beginPath(); mc.arc(mx(m.x), mz(m.z), 12, 0, 7); mc.fill(); mc.stroke(); }
-  mc.save(); mc.translate(mx(pos.x), mz(pos.z)); mc.rotate(Math.PI - heading); mc.fillStyle = '#fff'; mc.strokeStyle = '#0e1122'; mc.lineWidth = 4;
+  const a = heading - Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+  mc.setTransform(1, 0, 0, 1, 0, 0);
+  for (const m of Object.values(marks)) if (m.on) { // targets too far away wait on the rim
+    const dx = (m.x - pos.x) * MS * Z, dz = (m.z - pos.z) * MS * Z; let x = dx * ca - dz * sa, y = 50 + dx * sa + dz * ca; const k = Math.min(1, 192 / Math.hypot(x, y)); x *= k; y *= k;
+    mc.fillStyle = '#' + C(m.color).getHexString(); mc.strokeStyle = '#fff'; mc.lineWidth = 5; mc.beginPath(); mc.arc(220 + x, 220 + y, 15, 0, 7); mc.fill(); mc.stroke();
+  }
+  mc.setTransform(1, 0, 0, 1, 220, 270); mc.save(); mc.scale(1.5, 1.5); mc.fillStyle = '#fff'; mc.strokeStyle = '#0e1122'; mc.lineWidth = 4;
   mc.beginPath(); mc.moveTo(0, -17); mc.lineTo(12, 14); mc.lineTo(0, 8); mc.lineTo(-12, 14); mc.closePath(); mc.stroke(); mc.fill(); mc.restore();
 }
 
@@ -532,7 +562,8 @@ function tick(dt) {
   }
 
   if (riding()) {
-    if (marks.heads.on && marks.heads.hit()) missions.heads();
+    if (marks.swiper.on && marks.swiper.hit()) missions.swiper();
+    else if (marks.heads.on && marks.heads.hit()) missions.heads();
     else if (marks.hour.on && marks.hour.hit()) missions.hour();
     else if (marks.manager.on && marks.manager.hit()) blackout();
     else if (marks.prof.on && marks.prof.hit()) choose();
@@ -547,15 +578,17 @@ function tick(dt) {
   flare.intensity = 260 + Math.sin(T * 9) * 90;
   post.u.grey.value += (((flight && !flight.late) || (rewind && shot) ? .75 : 0) - post.u.grey.value) * Math.min(1, dt * 7);
 
+  post.u.speed.value += ((shot || calm || !riding() ? 0 : clamp((Math.abs(f) - 9) / 36)) - post.u.speed.value) * Math.min(1, dt * 6); post.u.seed.value = T % 7;
+  drawSpray(dt, f);
   halls[0].g.visible = mission === 'tunnel'; halls[1].g.visible = mission === 'tunnel' && !shot; // the closing shot looks out through this hall
   moveCamera(dt, f);
-  if (!$('hud').hidden) { $('speed').textContent = Math.round(Math.abs(f) * 2.2); $('boost').style.transform = `scaleX(${boost})`; drawMap(); }
-  sound.frame(Math.abs(f), tunnelNow() && !shot, mode === 'crash' && power === 0 ? -1 : mode === 'return' || mode === 'count' || mode === 'sort' || (job && job.offset > 12) ? 2 : riding() ? 1 : 0, riding());
+  if (!$('hud').hidden) { $('speed').textContent = Math.round(Math.abs(f) * 2.2); $('dial').setAttribute('stroke-dasharray', `${clamp(Math.abs(f) / 56) * 75} 100`); $('dial').classList.toggle('hot', f > 38); $('boost').setAttribute('stroke-dasharray', `${boost * 75} 100`); drawMap(); }
+  sound.frame(Math.abs(f), tunnelNow() && !shot, mode === 'crash' && power === 0 ? -1 : mode === 'title' || mode === 'swipe' || mode === 'return' || mode === 'count' || mode === 'sort' || (job && job.offset > 12) ? 2 : riding() ? 1 : 0, riding());
 }
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!paused) tick(dt); else sound.frame(0, true, 0, false);
+  if (!paused) tick(dt); else sound.frame(0, false, 1, false);
   post.render();
 });
 place(-80, 150, Math.PI); $('play').focus();

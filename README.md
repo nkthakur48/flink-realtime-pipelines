@@ -104,7 +104,7 @@ cd slides && python3 -m http.server 8000   # then open http://localhost:8000
 
 Open `game/index.html` in a laptop browser. No install and no internet needed.
 
-**Dinner Rush: Stream City** has four missions so far, in the order of the talk. The Flink rules they use are in `game/logic.js`; check them with `node game/logic.js`.
+**Dinner Rush: Stream City** has five missions, in the order of the talk. The Flink rules they use are in `game/logic.js`; check them with `node game/logic.js`.
 
 | Key | Mission | Teaches |
 |---|---|---|
@@ -112,6 +112,9 @@ Open `game/index.html` in a laptop browser. No install and no internet needed.
 | `2` | Rush Hour | Tumbling, sliding and session windows |
 | `3` | Tunnel Run | Event time and watermarks |
 | `4` | Blackout | Checkpoints and exactly-once state |
+| `5` | The Swiper | The whole fraud pipeline, and why the demo query needs a sliding window |
+
+`N` changes the radio station and `M` turns the sound off. Both are also on the title screen and in the pause menu.
 
 In Blackout, `C` crashes the city on demand, for a countdown with the room.
 

@@ -156,6 +156,13 @@ const city = new THREE.Group(), grid = []; // grid: every material that goes dar
     flat.box(r - .16, r + .16, .02, .04, k, k + 3.6, dash);
     if (r) flat.box(k, k + 3.6, .02, .04, r - .16, r + .16, dash);
   }
+  // cat's eyes along every kerb: small lights streaming past are what makes speed readable
+  const eye = C(0xffe2b0).multiplyScalar(2.2);
+  for (let r = -EDGE; r <= EDGE; r += PITCH) for (let k = -EDGE + 14; k < EDGE - 10; k += 6) for (const s of [-1, 1]) {
+    if ((k + EDGE) % PITCH < 11 || (k + EDGE) % PITCH > 69) continue;
+    const x = r + s * 8.7, z = r + s * (r ? 8.7 : 17.6);
+    flat.box(x - .09, x + .09, .02, .14, k, k + .3, eye).box(k, k + .3, .02, .14, z - .09, z + .09, eye);
+  }
   for (let t = 0; t <= 10; t++) flat.box(roadX(t) - .3, roadX(t) + .3, .02, .05, -BLVD, BLVD, t % 5 ? blv : 0xffffff);
   for (let x = -TUNNEL_X - 20; x < TUNNEL_X + 20; x += 8) flat.box(x, x + 3.6, .02, .04, TUNNEL_Z - .16, TUNNEL_Z + .16, dash);
 
@@ -235,7 +242,21 @@ const city = new THREE.Group(), grid = []; // grid: every material that goes dar
 }
 scene.add(city);
 const mirror = city.clone(); mirror.scale.y = -1; scene.add(mirror);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), new THREE.MeshBasicMaterial({ color: 0x191f40, transparent: true, opacity: .88 }));
+// Wet asphalt: a tiling noise decides where the road is grainy and where a puddle shows the city upside down.
+const noise = (() => {
+  const N = 512, out = new Float32Array(N * N);
+  for (const [cells, amp] of [[6, .5], [13, .28], [29, .14], [120, .12]]) {
+    const g = Float32Array.from({ length: cells * cells }, rng), at = (x, y) => g[(y % cells) * cells + x % cells];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N * cells, v = y / N * cells, i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j);
+      out[y * N + x] += amp * lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b);
+    }
+  }
+  return out;
+})();
+const roadTex = f => { const t = canvasTex(512, 512, g => { const d = g.createImageData(512, 512); noise.forEach((n, i) => { const v = f(n) * 255; d.data.set([v, v, v, 255], i * 4); }); g.putImageData(d, 0, 0); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); return t; };
+const grain = roadTex(n => .62 + (rng() - .5) * .3 + n * .3), wet = roadTex(n => .62 + .36 * ease((n - .4) / .14)); wet.colorSpace = THREE.NoColorSpace;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), new THREE.MeshBasicMaterial({ color: 0x252b4a, map: grain, alphaMap: wet, transparent: true }));
 ground.rotation.x = -Math.PI / 2; ground.renderOrder = -5; scene.add(ground);
 
 /* ---------- traffic: everyone moves at one speed on an 80 m beat, so cars never meet at a crossing ---------- */

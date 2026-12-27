@@ -49,6 +49,13 @@ function group(kind, times, size = 2, step = kind === 'sliding' ? 1 : size, gap 
 // The rush (six orders around 7:04) sits right across a tumbling boundary.
 const HOUR = [1.1, 1.4, 1.7, 3.3, 3.5, 3.7, 4.2, 4.4, 4.6, 6.2, 6.7];
 
+// Cards with at least `limit` payments in the window that ends now. pays: [{ t, card }], times in seconds.
+function suspects(pays, end, size = 10, limit = 3) {
+  const n = {};
+  for (const p of pays) if (p.t >= end - size && p.t < end) n[p.card] = (n[p.card] || 0) + 1;
+  return Object.keys(n).filter(c => n[c] >= limit);
+}
+
 if (typeof require !== 'undefined' && require.main === module) {
   const assert = require('assert');
   const run = (wait, riyaAt) => {
@@ -71,5 +78,11 @@ if (typeof require !== 'undefined' && require.main === module) {
   assert.deepStrictEqual(sizes('tumbling'), [3, 3, 3, 2]);
   assert.deepStrictEqual(sizes('sliding'), [3, 3, 3, 6, 3, 2, 2]);
   assert.deepStrictEqual(sizes('session'), [3, 6, 2]);
-  console.log('event-time and checkpoint and window rules ok');
+  const pay = (...ts) => ts.map(t => ({ t, card: 'x' })), caught = (pays, step, size, limit) => { for (let e = step; e <= 60; e += step) if (suspects(pays, e, size, limit).length) return e; return null; };
+  assert.strictEqual(caught(pay(3, 5.5, 8), 10), 10);              // tumbling sees three in one window
+  const split = pay(17.5, 19, 21, 22.5);                           // four payments across the 20 s cut
+  assert.strictEqual(caught(split, 10), null);                     // tumbling: two and two, no alert
+  assert.strictEqual(caught(split, 5, 5), null);                   // smaller windows cut it too
+  assert.strictEqual(caught(split, 2), 22);                        // sliding every 2 s catches it
+  console.log('event-time and checkpoint, window and fraud rules ok');
 }

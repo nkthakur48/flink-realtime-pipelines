@@ -1,6 +1,8 @@
 // All sound is synthesised. Nothing plays until the first key press or click.
 const sound = (() => {
-  let ac, master, band, station = 0, rhythm, lead, filter, engine, engineGain, noise, next = 0, step = 0, muted = false;
+  let ac, master, band, station = 0, rhythm, lead, filter, engine, engineGain, noise, next = 0, step = 0;
+  const remember = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } }; // storage can be blocked
+  let muted = remember('muted') === 'true';
   const hz = n => 440 * 2 ** ((n - 69) / 12);
   function tone(f, t, len, vol, type = 'triangle', out = filter, slide) {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -61,7 +63,8 @@ const sound = (() => {
     if (layers > 0 && b) { tone(hz(b), t, S * 4, .1, 'triangle'); tone(hz(b + 12), t, S * 3, .04, 'sine'); }
     if (layers > 1) { if (s === 0 || s === 6 || (bar % 2 && s === 12)) [0, 7, 12].forEach(d => pluck(hz([45, 45, 41, 40][bar] + 12 + d), t, S * 2, .1, 'sawtooth', 'lowpass', 3800, 900, 1)); if (s === 4 || s === 14) hiss(t, .06, .09, 2500); } // brass, rimshots
   }
-  const STATIONS = [{ name: 'Rock 164', play: rock, bpm: 164 }, { name: 'Pop 132', play: pop, bpm: 132 }, { name: 'Hip Hop 148', play: hiphop, bpm: 148 }];
+  const STATIONS = [{ name: 'Rock', play: rock, bpm: 164 }, { name: 'Pop', play: pop, bpm: 132 }, { name: 'Hip hop', play: hiphop, bpm: 148 }];
+  station = clamp(+remember('station') || 0, 0, STATIONS.length - 1);
   const FX = {
     pick: t => [69, 76, 81].forEach((n, i) => tone(hz(n), t + i * .07, .3, .16, 'square', master)),
     win: t => [69, 73, 76, 81, 85].forEach((n, i) => tone(hz(n), t + i * .1, .7, .15, 'triangle', master)),
@@ -70,6 +73,7 @@ const sound = (() => {
     bump: t => { tone(110, t, .22, .4, 'sine', master, 40); hiss(t, .15, .25, 900); },
     drop: t => tone(1100, t, .16, .035, 'sine', master, 700),
     shut: t => { tone(90, t, 1.2, .5, 'sine', master, 30); hiss(t, .5, .2, 400); },
+    siren: t => { for (let i = 0; i < 6; i++) tone(i % 2 ? 660 : 880, t + i * .22, .24, .1, 'square', master); },
     save: t => { hiss(t, .06, .3, 3000); hiss(t + .1, .08, .25, 2000); tone(hz(81), t + .05, .5, .12, 'triangle', master); },
     crash: t => { tone(420, t, 1.8, .22, 'sawtooth', master, 24); hiss(t, .9, .3, 300); },
     whoosh: t => tone(200, t, 1.6, .1, 'sine', master, 1400),
@@ -78,7 +82,7 @@ const sound = (() => {
     start() {
       if (ac) return;
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      master = ac.createGain(); master.gain.value = .55; const limit = ac.createDynamicsCompressor(); limit.threshold.value = -10; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .12; master.connect(limit).connect(ac.destination);
+      master = ac.createGain(); master.gain.value = muted ? 0 : .55; const limit = ac.createDynamicsCompressor(); limit.threshold.value = -10; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .12; master.connect(limit).connect(ac.destination);
       filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 9000; rhythm = amp(9, 3600, .2); lead = amp(6, 4800, .13); band = ac.createGain(); filter.connect(band).connect(master);
       noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       noise.getChannelData(0).forEach((_, i, a) => a[i] = Math.random() * 2 - 1);
@@ -88,8 +92,9 @@ const sound = (() => {
       next = ac.currentTime + .1;
     },
     fx(name) { if (ac) FX[name](ac.currentTime); },
-    tune() { station = (station + 1) % STATIONS.length; step = 0; if (ac) next = ac.currentTime + .1; return STATIONS[station].name; },
-    mute() { muted = !muted; if (ac) master.gain.value = muted ? 0 : .55; },
+    names: STATIONS.map(s => s.name), station: () => station, muted: () => muted,
+    tune(i = station + 1) { station = i % STATIONS.length; step = 0; remember('station', station); if (ac) next = ac.currentTime + .1; },
+    mute() { muted = !muted; remember('muted', muted); if (ac) master.gain.value = muted ? 0 : .55; },
     // layers: -1 silence, 0 bass and drums, 1 adds chords, 2 adds the tune
     frame(speed, inTunnel, layers, running) {
       if (!ac) return;
