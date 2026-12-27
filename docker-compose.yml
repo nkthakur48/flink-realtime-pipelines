@@ -2,7 +2,7 @@
 #   docker compose up -d                      -> Web UI at http://localhost:8081
 #   docker compose run --rm sql-client        -> then paste queries from queries.sql
 #   docker compose restart taskmanager        -> "crash" demo: job recovers from checkpoint
-#   docker compose down                       -> cleanup
+#   docker compose --profile client down --remove-orphans  -> cleanup
 x-flink: &flink
   image: flink:1.20-scala_2.12-java17
   environment:

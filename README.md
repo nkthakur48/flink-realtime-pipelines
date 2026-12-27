@@ -32,7 +32,7 @@ You need Docker with Compose. No Kafka, no cloud account, no Java install.
 git clone https://github.com/nkthakur48/flink-realtime-pipelines.git
 cd flink-realtime-pipelines
 
-docker compose down                  # Closes any existing containers
+docker compose --profile client down --remove-orphans                  # Closes any existing containers
 docker compose up -d                 # starts Flink, Web UI at http://localhost:8081
 docker compose run --rm sql-client   # opens the Flink SQL prompt
 ```
@@ -63,7 +63,7 @@ Watch the job in the Web UI (http://localhost:8081). It goes **RESTARTING**, the
 ### Clean up
 
 ```bash
-docker compose down
+docker compose --profile client down --remove-orphans
 ```
 
 ## Try it yourself
